@@ -1,0 +1,72 @@
+name: Deploy GitHub Pages
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/30 * * * *'
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build encrypted static site
+        env:
+          ICS_URL: ${{ secrets.ICS_URL }}
+          CAL_TOKEN: ${{ secrets.CAL_TOKEN }}
+        run: node scripts/build-gh-pages.js
+
+      - name: Verify encrypted payload
+        run: |
+          if [ ! -f dist/data.enc.json ]; then
+            echo "dist/data.enc.json is missing" >&2
+            exit 1
+          fi
+          size=$(wc -c < dist/data.enc.json | tr -d ' ')
+          if [ "$size" -ge 2097152 ]; then
+            echo "dist/data.enc.json is ${size} bytes; must be < 2MB (2097152 bytes)" >&2
+            exit 1
+          fi
+          echo "dist/data.enc.json size: ${size} bytes"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
