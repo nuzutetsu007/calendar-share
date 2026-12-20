@@ -11,7 +11,7 @@ Frontend files are intentionally not included here; the local dev server serves 
 - Optional Upstash Redis REST rate limiting, with an in-memory fallback for local/single-instance use
 - ICS parsing and RRULE expansion via `ical.js`, timezone-correct windowing via `luxon`
 - Rolling window of `now - 30 days` through `now + 180 days`
-- Supports `ICS_URL` and/or comma-separated `ICS_URLS`; feed URLs are never returned to clients
+- Supports `ICS_URL`, comma-separated `ICS_URLS`, and/or encrypted `ICS_URL_ENC`; feed URLs are never returned to clients
 - `node:test` test suite and a local dev server on port 3000
 
 ## Requirements
@@ -30,16 +30,41 @@ cp .env.example .env
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `PASSCODE` | Yes | Exactly 6 digits. Shared family login code. |
+| `PASSCODE` | One of `PASSCODE`/`PASSCODE_HASH` | Exactly 6 digits. Plaintext shared family login code (development fallback; ignored when `PASSCODE_HASH` is set). |
+| `PASSCODE_HASH` | One of `PASSCODE`/`PASSCODE_HASH` | scrypt hash of the 6-digit passcode: `scrypt$<salt_base64url>$<hash_base64url>`. Takes precedence over `PASSCODE`. |
 | `AUTH_SECRET` | Yes | Long random secret for signing session cookies. |
-| `ICS_URL` | One of `ICS_URL`/`ICS_URLS` | Private ICS feed URL. |
-| `ICS_URLS` | One of `ICS_URL`/`ICS_URLS` | Comma-separated private ICS feed URLs. |
+| `ICS_URL` | One of `ICS_URL`/`ICS_URLS`/`ICS_URL_ENC` | Private ICS feed URL. |
+| `ICS_URLS` | One of `ICS_URL`/`ICS_URLS`/`ICS_URL_ENC` | Comma-separated private ICS feed URLs. |
+| `ICS_URL_ENC` | No | Encrypted ICS URL(s): `v1.<iv_base64url>.<tag_base64url>.<ciphertext_base64url>` (AES-256-GCM, key derived from `AUTH_SECRET` via HKDF-SHA256). The encrypted plaintext may contain comma-separated URLs. |
 | `UPSTASH_REDIS_REST_URL` | No | Upstash Redis REST endpoint. |
 | `UPSTASH_REDIS_REST_TOKEN` | No | Upstash Redis REST token. |
 | `PORT` | No | Local dev port (default `3000`). |
 | `HOST` | No | Local dev bind host (default `127.0.0.1`). |
 
 When `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are both set, rate-limit keys are stored in Redis via the REST API. Otherwise an in-memory `Map` is used.
+
+### Hashing the passcode
+
+To avoid storing the plaintext 6-digit passcode in Vercel environment variables, store a scrypt hash in `PASSCODE_HASH`:
+
+```bash
+node scripts/hash-passcode.js 123456
+# prints: scrypt$<salt_base64url>$<hash_base64url>
+```
+
+Copy the printed value into `PASSCODE_HASH`. The hash uses scrypt (`N=16384`, `r=8`, `p=1`, key length 32) with a random salt. If `PASSCODE_HASH` is set, it takes precedence over `PASSCODE`; login verifies the 6-digit candidate with scrypt and a timing-safe comparison. A malformed `PASSCODE_HASH` fails closed (no login succeeds). `PASSCODE` remains supported as a plaintext development fallback when `PASSCODE_HASH` is unset.
+
+### Encrypting ICS URLs
+
+To avoid storing the private Google Calendar URL in plaintext in Vercel environment variables, encrypt it with `AUTH_SECRET`:
+
+```bash
+AUTH_SECRET='your-auth-secret' node scripts/encrypt-ics.js 'https://example.com/private-family.ics'
+# For multiple feeds, pass a comma-separated list as a single argument:
+AUTH_SECRET='your-auth-secret' node scripts/encrypt-ics.js 'https://example.com/a.ics,https://example.com/b.ics'
+```
+
+Copy the printed `v1....` value into `ICS_URL_ENC`. Decryption uses `AUTH_SECRET`; if `AUTH_SECRET` is missing or decryption fails, the server fails closed and loads no ICS URLs (the events endpoint returns `calendar_not_configured`). `ICS_URL` and `ICS_URLS` continue to work as before.
 
 ## API
 
@@ -90,7 +115,7 @@ All-day events use `allDay: true` and `YYYY-MM-DD` values for `start` and `end`.
   - `famcal:rl:fail:<ip>` (TTL 900s)
   - `famcal:rl:ok:<ip>` (TTL 900s)
 - Client IP is the first address in `x-forwarded-for`, falling back to the socket address.
-- `PASSCODE`, `AUTH_SECRET`, Upstash credentials, and ICS URLs are never logged or returned. Only the `X-WR-CALNAME` calendar name (or a generic `calendar-N` label) is exposed.
+- `PASSCODE`, `PASSCODE_HASH`, `AUTH_SECRET`, Upstash credentials, ICS URLs, and `ICS_URL_ENC` ciphertext/plaintext are never logged or returned. Only the `X-WR-CALNAME` calendar name (or a generic `calendar-N` label) is exposed.
 - Security headers are configured in `vercel.json` and API responses are `no-store` except event responses.
 
 ## Local development

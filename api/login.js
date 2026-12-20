@@ -1,7 +1,7 @@
 'use strict';
 
 const {
-  verifyPasscode,
+  verifyConfiguredPasscode,
   signToken,
   createSessionCookie,
 } = require('../lib/auth');
@@ -86,7 +86,12 @@ async function handler(req, res) {
   }
 
   const env = process.env;
-  if (!isValidPasscode(env.PASSCODE) || typeof env.AUTH_SECRET !== 'string' || env.AUTH_SECRET.length === 0) {
+  const hasPasscodeHash = typeof env.PASSCODE_HASH === 'string' && env.PASSCODE_HASH.length > 0;
+  if (
+    (!hasPasscodeHash && !isValidPasscode(env.PASSCODE)) ||
+    typeof env.AUTH_SECRET !== 'string' ||
+    env.AUTH_SECRET.length === 0
+  ) {
     return sendJson(res, 500, { error: 'not_configured' });
   }
 
@@ -117,7 +122,7 @@ async function handler(req, res) {
     const body = await readJsonBody(req);
     const code = body && typeof body.code === 'string' ? body.code : '';
 
-    if (verifyPasscode(code, env.PASSCODE)) {
+    if (verifyConfiguredPasscode(code, env)) {
       const success = await limiter.recordSuccess(ip);
       if (success.limited) {
         return sendJson(
