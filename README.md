@@ -1,0 +1,118 @@
+# Family Calendar Backend
+
+Private family calendar backend built as Vercel Serverless Functions (Node.js 22.x, CommonJS). It authenticates a shared 6-digit family passcode, issues a signed HttpOnly session cookie, and serves events expanded from one or more private ICS feeds.
+
+Frontend files are intentionally not included here; the local dev server serves `../public` if that folder exists.
+
+## Features
+
+- Passcode login with timing-safe comparison and a 7-day HMAC-SHA256 signed session cookie
+- Per-IP rate limiting: 5 failed attempts / 15 min locks the IP for 30 min; successful logins are capped at 20 / 15 min
+- Optional Upstash Redis REST rate limiting, with an in-memory fallback for local/single-instance use
+- ICS parsing and RRULE expansion via `ical.js`, timezone-correct windowing via `luxon`
+- Rolling window of `now - 30 days` through `now + 180 days`
+- Supports `ICS_URL` and/or comma-separated `ICS_URLS`; feed URLs are never returned to clients
+- `node:test` test suite and a local dev server on port 3000
+
+## Requirements
+
+- Node.js 22.x
+
+## Setup
+
+```bash
+npm install
+cp .env.example .env
+# Edit .env with real values
+```
+
+### Environment variables
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `PASSCODE` | Yes | Exactly 6 digits. Shared family login code. |
+| `AUTH_SECRET` | Yes | Long random secret for signing session cookies. |
+| `ICS_URL` | One of `ICS_URL`/`ICS_URLS` | Private ICS feed URL. |
+| `ICS_URLS` | One of `ICS_URL`/`ICS_URLS` | Comma-separated private ICS feed URLs. |
+| `UPSTASH_REDIS_REST_URL` | No | Upstash Redis REST endpoint. |
+| `UPSTASH_REDIS_REST_TOKEN` | No | Upstash Redis REST token. |
+| `PORT` | No | Local dev port (default `3000`). |
+| `HOST` | No | Local dev bind host (default `127.0.0.1`). |
+
+When `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are both set, rate-limit keys are stored in Redis via the REST API. Otherwise an in-memory `Map` is used.
+
+## API
+
+### `POST /api/login`
+
+Request body: `{ "code": "123456" }`
+
+- `200 { "ok": true }` with `Set-Cookie: famcal_session=...`
+- `401 { "error": "invalid" }` on wrong/malformed code (with a 300–500 ms delay)
+- `429 { "error": "locked", "retryAfter": <seconds> }` when locked or the success cap is reached
+
+### `POST /api/logout`
+
+- `200 { "ok": true }` and clears the `famcal_session` cookie.
+
+### `GET /api/events`
+
+Requires a valid `famcal_session` cookie.
+
+- `200 { "events": [ ... ] }` sorted by start time, with `Cache-Control: private, max-age=60`
+- `401 { "error": "unauthorized" }` without a valid session
+- `500 { "error": "calendar_not_configured" }` when no ICS feed URL is configured
+- `502 { "error": "calendar_unavailable" }` when all configured feeds fail to load
+
+Each event has the shape:
+
+```json
+{
+  "id": "unique-id",
+  "title": "Event title",
+  "start": "2026-01-15T09:00:00.000Z",
+  "end": "2026-01-15T09:30:00.000Z",
+  "allDay": false,
+  "location": "Kitchen",
+  "description": "Details",
+  "calendar": "Family"
+}
+```
+
+All-day events use `allDay: true` and `YYYY-MM-DD` values for `start` and `end`.
+
+## Security notes
+
+- Session cookie: `famcal_session` with `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=604800`.
+- Token payload is `{ iat, exp }` and expires after 7 days.
+- Rate-limit keys:
+  - `famcal:rl:lock:<ip>` (TTL 1800s)
+  - `famcal:rl:fail:<ip>` (TTL 900s)
+  - `famcal:rl:ok:<ip>` (TTL 900s)
+- Client IP is the first address in `x-forwarded-for`, falling back to the socket address.
+- `PASSCODE`, `AUTH_SECRET`, Upstash credentials, and ICS URLs are never logged or returned. Only the `X-WR-CALNAME` calendar name (or a generic `calendar-N` label) is exposed.
+- Security headers are configured in `vercel.json` and API responses are `no-store` except event responses.
+
+## Local development
+
+```bash
+npm start
+# or
+node scripts/local-dev.js
+```
+
+The server listens on `http://127.0.0.1:3000` by default, routes `/api/login`, `/api/logout`, and `/api/events`, and serves static files from `../public` when present. It loads `.env` from the repository root if the file exists.
+
+## Tests
+
+```bash
+npm test
+```
+
+The suite uses Node's built-in test runner and covers authentication/token/cookie behavior, timing-safe passcode checks, rate limiting (in-memory and mocked Upstash REST), ICS parsing, RRULE expansion, TZID/DST handling, all-day events, and API integration.
+
+## Deploying to Vercel
+
+1. Set the required environment variables in the Vercel project.
+2. Deploy the repository. `api/login.js`, `api/logout.js`, and `api/events.js` are exposed as serverless functions using the Node.js 22.x runtime.
+3. Configure Upstash Redis REST credentials if you want rate limits shared across serverless instances.

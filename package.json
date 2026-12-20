@@ -1,0 +1,17 @@
+{
+  "name": "family-calendar-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Private family calendar backend for Vercel Serverless Functions",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "start": "node scripts/local-dev.js"
+  },
+  "dependencies": {
+    "ical.js": "^2.2.1",
+    "luxon": "^3.7.2"
+  }
+}
