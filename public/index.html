@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="家庭日历——只属于家人的私密日程">
+  <title>家庭日历</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main id="lock-screen" class="lock-screen" aria-labelledby="lock-title">
+    <section class="lock-card">
+      <div class="brand-mark lock-mark" aria-hidden="true">家</div>
+      <h1 id="lock-title" class="lock-title">家庭日历</h1>
+      <p class="lock-subtitle">请输入 6 位数字暗号</p>
+
+      <form id="lock-form" class="lock-form" novalidate>
+        <div class="passcode-field">
+          <label class="sr-only" for="passcode-input">6 位数字暗号</label>
+          <input
+            id="passcode-input"
+            class="passcode-input"
+            type="password"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            maxlength="6"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            enterkeyhint="go"
+            aria-describedby="lock-message"
+          >
+          <div id="passcode-slots" class="passcode-slots" aria-hidden="true">
+            <span class="passcode-slot"></span>
+            <span class="passcode-slot"></span>
+            <span class="passcode-slot"></span>
+            <span class="passcode-slot"></span>
+            <span class="passcode-slot"></span>
+            <span class="passcode-slot"></span>
+          </div>
+        </div>
+
+        <p id="lock-message" class="lock-message" role="alert" aria-live="assertive"><span id="lock-message-text"></span><span id="lock-countdown" class="lock-countdown" aria-hidden="true"></span></p>
+
+        <div class="keypad" id="keypad" role="group" aria-label="数字键盘">
+          <button type="button" class="key" data-digit="1" aria-label="数字 1">1</button>
+          <button type="button" class="key" data-digit="2" aria-label="数字 2">2</button>
+          <button type="button" class="key" data-digit="3" aria-label="数字 3">3</button>
+          <button type="button" class="key" data-digit="4" aria-label="数字 4">4</button>
+          <button type="button" class="key" data-digit="5" aria-label="数字 5">5</button>
+          <button type="button" class="key" data-digit="6" aria-label="数字 6">6</button>
+          <button type="button" class="key" data-digit="7" aria-label="数字 7">7</button>
+          <button type="button" class="key" data-digit="8" aria-label="数字 8">8</button>
+          <button type="button" class="key" data-digit="9" aria-label="数字 9">9</button>
+          <button type="button" class="key key-action" data-action="clear" aria-label="清空暗号">清空</button>
+          <button type="button" class="key" data-digit="0" aria-label="数字 0">0</button>
+          <button type="button" class="key key-action key-delete" data-action="delete" aria-label="删除一位">⌫</button>
+        </div>
+
+        <button type="submit" id="login-submit" class="btn btn-primary login-submit" aria-label="解锁">解锁</button>
+      </form>
+    </section>
+  </main>
+
+  <div id="app" class="app" hidden>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-mark brand-mark-small" aria-hidden="true">家</div>
+          <div class="brand-text">
+            <h1>家庭日历</h1>
+            <p id="header-sub" class="header-sub">东京时间</p>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <div class="timezone-toggle" role="group" aria-label="显示时区">
+            <button type="button" class="tz-btn" data-tz="Asia/Tokyo" aria-pressed="true">东京时间</button>
+            <button type="button" class="tz-btn" data-tz="Asia/Shanghai" aria-pressed="false">上海时间</button>
+          </div>
+          <button type="button" id="logout-btn" class="btn btn-ghost" aria-label="退出登录">退出</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main" id="app-main">
+      <section id="loading-state" class="state-card card" aria-live="polite" aria-busy="true">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>正在加载日程…</p>
+      </section>
+
+      <section id="error-state" class="state-card card" role="alert" hidden>
+        <p id="error-message">加载日程失败，请重试</p>
+        <button type="button" id="retry-btn" class="btn btn-primary">重试</button>
+      </section>
+
+      <div id="calendar-content" class="layout" hidden>
+        <section class="calendar-card card" aria-labelledby="month-label">
+          <div class="calendar-toolbar">
+            <div class="nav-group">
+              <button type="button" id="prev-month" class="icon-btn" aria-label="上个月">‹</button>
+              <button type="button" id="today-btn" class="today-btn" aria-label="回到今天">今天</button>
+              <button type="button" id="next-month" class="icon-btn" aria-label="下个月">›</button>
+            </div>
+            <h2 id="month-label" class="month-label" aria-live="polite"></h2>
+          </div>
+
+          <div class="weekdays" aria-hidden="true">
+            <span>一</span>
+            <span>二</span>
+            <span>三</span>
+            <span>四</span>
+            <span>五</span>
+            <span class="weekend-head">六</span>
+            <span class="weekend-head">日</span>
+          </div>
+
+          <div id="calendar-grid" class="calendar-grid" role="group" aria-label="月历"></div>
+        </section>
+
+        <aside class="sidebar">
+          <section class="card day-panel" aria-labelledby="day-panel-title">
+            <h2 id="day-panel-title" class="card-title"></h2>
+            <ul id="day-events" class="event-list"></ul>
+          </section>
+
+          <section class="card upcoming-panel" aria-labelledby="upcoming-title">
+            <h2 id="upcoming-title" class="card-title">即将到来</h2>
+            <ol id="upcoming-list" class="upcoming-list"></ol>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
