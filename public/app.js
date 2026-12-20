@@ -265,9 +265,16 @@
       if (!startParsed) {
         return null;
       }
-      let endParsed = parseDateKey(event.end) || startParsed;
-      if (endParsed.key < startParsed.key) {
-        endParsed = startParsed;
+      // ICS all-day events use an exclusive end date: [start, end).
+      // Convert to the inclusive display day [start, end - 1], keeping
+      // start=end or a missing end as a single day.
+      let endParsed = startParsed;
+      const rawEndParsed = parseDateKey(event.end);
+      if (rawEndParsed && rawEndParsed.key > startParsed.key) {
+        const displayEndParsed = parseDateKey(addDaysKey(rawEndParsed.key, -1));
+        if (displayEndParsed && displayEndParsed.key >= startParsed.key) {
+          endParsed = displayEndParsed;
+        }
       }
       const startDate = zonedTimeToDate(
         startParsed.year,
