@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="家庭日历——只属于家人的私密日程">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>家庭日历</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main id="token-screen" class="lock-screen" aria-labelledby="token-title">
+    <section class="lock-card">
+      <div class="brand-mark lock-mark" aria-hidden="true">家</div>
+      <h1 id="token-title" class="lock-title">家庭日历</h1>
+      <p class="lock-subtitle">只属于家人的私密日程</p>
+
+      <form id="token-form" class="lock-form" novalidate>
+        <label class="field-label" for="token-input">请输入访问 token</label>
+        <input
+          id="token-input"
+          class="token-input"
+          type="text"
+          name="token"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          enterkeyhint="go"
+          aria-describedby="token-message"
+        >
+        <p id="token-message" class="lock-message" role="alert" aria-live="assertive"></p>
+        <button type="submit" id="token-submit" class="btn btn-primary login-submit">查看日历</button>
+      </form>
+
+      <p class="lock-footnote">token 只保存在本次浏览会话中；日程在本机解密，不会上传到任何服务器。</p>
+
+      <noscript>
+        <p class="lock-footnote">需要启用 JavaScript 才能查看家庭日历。</p>
+      </noscript>
+    </section>
+  </main>
+
+  <div id="app" class="app" hidden>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-mark brand-mark-small" aria-hidden="true">家</div>
+          <div class="brand-text">
+            <h1>家庭日历</h1>
+            <p id="header-sub" class="header-sub">东京时间</p>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <div class="timezone-toggle" role="group" aria-label="显示时区">
+            <button type="button" class="tz-btn" data-tz="Asia/Tokyo" aria-pressed="true">东京时间</button>
+            <button type="button" class="tz-btn" data-tz="Asia/Shanghai" aria-pressed="false">上海时间</button>
+          </div>
+          <button type="button" id="logout-btn" class="btn btn-ghost" aria-label="退出并清除 token">退出</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main" id="app-main">
+      <p id="empty-banner" class="empty-banner" hidden>暂时还没有日程，稍后再来看看。</p>
+
+      <div id="calendar-content" class="layout">
+        <section class="calendar-card card" aria-labelledby="month-label">
+          <div class="calendar-toolbar">
+            <div class="nav-group">
+              <button type="button" id="prev-month" class="icon-btn" aria-label="上个月">‹</button>
+              <button type="button" id="today-btn" class="today-btn" aria-label="回到今天">今天</button>
+              <button type="button" id="next-month" class="icon-btn" aria-label="下个月">›</button>
+            </div>
+            <h2 id="month-label" class="month-label" aria-live="polite"></h2>
+          </div>
+
+          <div class="weekdays" aria-hidden="true">
+            <span>一</span>
+            <span>二</span>
+            <span>三</span>
+            <span>四</span>
+            <span>五</span>
+            <span class="weekend-head">六</span>
+            <span class="weekend-head">日</span>
+          </div>
+
+          <div id="calendar-grid" class="calendar-grid" role="group" aria-label="月历"></div>
+        </section>
+
+        <aside class="sidebar">
+          <section class="card day-panel" aria-labelledby="day-panel-title">
+            <h2 id="day-panel-title" class="card-title"></h2>
+            <ul id="day-events" class="event-list"></ul>
+          </section>
+
+          <section class="card upcoming-panel" aria-labelledby="upcoming-title">
+            <h2 id="upcoming-title" class="card-title">即将到来</h2>
+            <ol id="upcoming-list" class="upcoming-list"></ol>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p id="updated-at" class="updated-at"></p>
+      <p class="app-footer-note">日程数据在本机解密显示，不会上传到任何服务器。</p>
+    </footer>
+  </div>
+</body>
+</html>
